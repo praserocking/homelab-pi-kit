@@ -4,6 +4,8 @@ Reusable scripts and notes for running a Raspberry Pi as a small homelab.
 
 Copy what you need. Paths and hostnames are placeholders (`pi`, `/mnt/media`, `/mnt/bulk`, `http://pi.local`). Put real values in a local env file that is not committed.
 
+How the box is wired (DNS, disks, Samba, Plex, status, cron): **[docs/setup.md](docs/setup.md)**.
+
 ## What’s in here
 
 - `scripts/daily_cleanup.sh` — nightly housekeeping: journal vacuum, apt, log/temp prune, optional Plex cache trim, disk/service snapshot, eth0 bounce if a 1G link stuck at 100 Mb/s (never force speed)
@@ -14,6 +16,7 @@ Copy what you need. Paths and hostnames are placeholders (`pi`, `/mnt/media`, `/
 - `notify/` — Telegram send CLI + optional boot “Pi is up” (no chat agent)
 - `scripts/plex_subs.py` — English `.en.srt` sidecars via OpenSubtitles hash search
 - `notes/` — USB UAS quirks, Samba wait-for-mounts
+- `docs/setup.md` — base layout of the hub and which util does what
 - `cron.example` and `config.example.env`
 
 See `status/README.md` for the dashboards.
