@@ -80,6 +80,7 @@ Two views of the same box — see `status/README.md`.
 | `scripts/sync_docs_to_disk.sh` | Copy a list of notes onto the bulk disk (survives a dead microSD) |
 | `scripts/post_reboot_verify.sh` | After boot: services + health API |
 | `scripts/plex_subs.py` | English sidecar SRTs for Plex |
+| `scripts/visa-watch` | Poll Ireland New Delhi visa ODS; local `config.json` only |
 | `notify/tg-notify` | One-way Telegram messages from cron/scripts |
 | `notify/reboot_notify.sh` | “Pi is up” after network-online |
 | `status/pi-monitor` | Web status |

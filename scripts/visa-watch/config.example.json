@@ -1,0 +1,9 @@
+{
+  "app_numbers": ["00000000"],
+  "page_url": "https://www.ireland.ie/en/india/newdelhi/services/visas/processing-times-and-decisions/",
+  "window_start": "10:15",
+  "window_end": "11:00",
+  "poll_seconds": 300,
+  "timezone": "Asia/Kolkata",
+  "user_agent": "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+}

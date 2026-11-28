@@ -22,6 +22,7 @@ The Pi is **not** the router. DHCP and the default gateway stay on the home rout
 | [scripts/sync_docs_to_disk.sh](scripts/sync_docs_to_disk.sh) | Copy notes onto the bulk disk |
 | [scripts/post_reboot_verify.sh](scripts/post_reboot_verify.sh) | After boot: services + health API |
 | [scripts/plex_subs.py](scripts/plex_subs.py) | English `.en.srt` sidecars (OpenSubtitles hash search) |
+| [scripts/visa-watch/](scripts/visa-watch/README.md) | Ireland New Delhi visa ODS poller (put your own AVATS numbers in local `config.json`) |
 | [status/](status/README.md) | Web dashboard (`pi-monitor`) and SSD1306 OLED slideshow |
 | [notify/](notify/README.md) | Telegram send CLI + optional boot “Pi is up” (no chat agent) |
 | [notes/usb-storage-quirks.md](notes/usb-storage-quirks.md) | USB disks that drop under UAS |
@@ -41,7 +42,7 @@ Nightly cleanup in the small hours, docs sync after that, dashboards always-on, 
 
 ## What this repo is not
 
-No live credentials, no personal inventory, no private lab history. Telegram here is **send-only**. Do not commit `telegram.env`, `.env`, disk UUIDs, or a dump of a real crontab.
+No live credentials, no personal inventory, no private lab history. Telegram here is **send-only**. Do not commit `telegram.env`, `.env`, disk UUIDs, real visa application numbers, downloaded `.ods` files, or a dump of a real crontab.
 
 ## License
 
