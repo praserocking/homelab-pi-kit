@@ -1,0 +1,20 @@
+[Unit]
+Description=Telegram notify when the Pi finishes booting
+After=network-online.target
+Wants=network-online.target
+After=systemd-networkd-wait-online.service NetworkManager-wait-online.service
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+WorkingDirectory=/home/pi
+Environment=HOME=/home/pi
+Environment=PATH=/home/pi/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-/home/pi/.config/homelab-pi-kit/telegram.env
+ExecStart=/home/pi/homelab-pi-kit/notify/reboot_notify.sh
+TimeoutStartSec=180
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

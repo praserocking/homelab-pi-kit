@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Thin wrapper so you can call: tg-notify "hello"
+# Resolve symlinks so ~/.local/bin/tg-notify still finds notify.py.
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+exec /usr/bin/env python3 "$DIR/notify.py" "$@"

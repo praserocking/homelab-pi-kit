@@ -11,6 +11,9 @@ Copy what you need. Paths and hostnames are placeholders (`pi`, `/mnt/media`, `/
 - `scripts/post_reboot_verify.sh` — after boot, print service + health snapshot
 - `status/pi-monitor` — web dashboard + `/api/health` + thermal history
 - `status/oled-stats` — SSD1306 desk slideshow that can read that health API
+- `notify/` — Telegram send CLI + optional boot “Pi is up” (no chat agent)
+- `scripts/plex_subs.py` — English `.en.srt` sidecars via OpenSubtitles hash search
+- `notes/` — USB UAS quirks, Samba wait-for-mounts
 - `cron.example` and `config.example.env`
 
 See `status/README.md` for the dashboards.

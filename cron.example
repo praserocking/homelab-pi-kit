@@ -4,3 +4,4 @@
 # 0 3 * * * . /home/pi/.config/homelab-pi-kit/env; /home/pi/homelab-pi-kit/scripts/daily_cleanup.sh
 # 15 4 * * * . /home/pi/.config/homelab-pi-kit/env; /home/pi/homelab-pi-kit/scripts/sync_docs_to_disk.sh
 # @reboot . /home/pi/.config/homelab-pi-kit/env; /home/pi/homelab-pi-kit/scripts/post_reboot_verify.sh
+# 30 5 * * 0 . /home/pi/.config/homelab-pi-kit/env; /usr/bin/python3 /home/pi/homelab-pi-kit/scripts/plex_subs.py --scan
