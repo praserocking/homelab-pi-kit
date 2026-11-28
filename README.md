@@ -2,8 +2,23 @@
 
 Reusable scripts and notes for running a Raspberry Pi as a small homelab.
 
-The goal is copy-paste inspiration: housekeeping, status, storage, and the boring jobs that keep a Pi useful. Paths and hostnames in examples are generic. Swap in your own.
+Copy what you need. Paths and hostnames are placeholders (`pi`, `/mnt/media`, `/mnt/bulk`, `http://pi.local`). Put real values in a local env file that is not committed.
 
-This repository does not contain live credentials, personal inventory, or private lab history.
+## What’s in here
 
-More scripts will land as they are cleaned up for public use.
+- `scripts/daily_cleanup.sh` — nightly housekeeping: journal vacuum, apt, log/temp prune, optional Plex cache trim, disk/service snapshot, eth0 bounce if a 1G link stuck at 100 Mb/s (never force speed)
+- `scripts/sync_docs_to_disk.sh` — copy a list of notes onto a bulk disk
+- `scripts/post_reboot_verify.sh` — after boot, print service + health snapshot
+- `status/pi-monitor` — web dashboard + `/api/health` + thermal history
+- `status/oled-stats` — SSD1306 desk slideshow that can read that health API
+- `cron.example` and `config.example.env`
+
+See `status/README.md` for the dashboards.
+
+## What this repo is not
+
+No live credentials, no personal inventory, no private lab history.
+
+## Cron sketch
+
+Nightly cleanup in the small hours, docs sync after that, dashboard always-on. Times are yours — set `CRON_TZ` to the zone you actually live in.

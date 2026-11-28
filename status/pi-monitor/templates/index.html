@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>Pi Status · raspberrypi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: '#070b14', 900: '#0b1220', 800: '#111827', 700: '#1a2332', 600: '#243044' },
+            mint: { 400: '#34d399', 500: '#10b981' },
+            amberx: { 400: '#fbbf24', 500: '#f59e0b' },
+            rosex: { 400: '#fb7185', 500: '#f43f5e' },
+            skyx: { 400: '#38bdf8', 500: '#0ea5e9' },
+          },
+          fontFamily: {
+            sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(14, 165, 233, 0.12), transparent 55%),
+        radial-gradient(900px 500px at 90% 0%, rgba(16, 185, 129, 0.08), transparent 50%),
+        #070b14;
+      min-height: 100vh;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 1rem;
+      backdrop-filter: blur(8px);
+    }
+    .bar {
+      height: 0.5rem;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.6s ease, background-color 0.3s ease;
+    }
+    .dot {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .dot-ok { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.55); }
+    .dot-warn { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.55); }
+    .dot-crit { background: #f43f5e; box-shadow: 0 0 8px rgba(244, 63, 94, 0.55); }
+    .dot-off { background: #64748b; }
+    .pulse-live {
+      animation: pulse-live 2s ease-in-out infinite;
+    }
+    @keyframes pulse-live {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .health-healthy { border-color: rgba(16, 185, 129, 0.35); background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(17,24,39,0.8)); }
+    .health-warning { border-color: rgba(245, 158, 11, 0.4); background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(17,24,39,0.8)); }
+    .health-critical { border-color: rgba(244, 63, 94, 0.45); background: linear-gradient(135deg, rgba(244,63,94,0.14), rgba(17,24,39,0.8)); }
+    .muted { color: #94a3b8; }
+    .label { color: #94a3b8; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
+    .num { font-variant-numeric: tabular-nums; }
+    a.linkish { color: #38bdf8; }
+    a.linkish:hover { color: #7dd3fc; text-decoration: underline; }
+    .svc-row { transition: background 0.15s ease; }
+    .svc-row:hover { background: rgba(255,255,255,0.03); }
+    #fetch-error { display: none; }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="dot dot-ok pulse-live" id="live-dot"></span>
+          <span class="text-xs muted font-mono" id="live-label">live · every 10s</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+          Raspberry Pi
+          <span class="text-slate-400 font-normal text-lg sm:text-xl ml-1">status</span>
+        </h1>
+        <p class="muted text-sm mt-1">
+          <span id="hostname">pi</span>
+          · <span id="primary-ip" class="font-mono">—</span>
+          · <span id="os-pretty" class="hidden sm:inline">—</span>
+        </p>
+      </div>
+      <div class="text-left sm:text-right">
+        <p class="label">Last updated</p>
+        <p class="font-mono text-sm num" id="last-updated">—</p>
+        <p class="muted text-xs mt-1">Uptime <span id="uptime" class="text-slate-300">—</span></p>
+        <p class="mt-2 flex flex-wrap gap-2">
+          <a href="/thermal" class="text-xs px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition inline-block">
+            Thermal history ↗
+          </a>
+        </p>
+      </div>
+    </header>
+
+    <div id="fetch-error" class="card health-critical px-4 py-3 mb-4 text-sm">
+      Could not reach <code class="font-mono">/api/stats</code>. Is pi-monitor running?
+    </div>
+
+    <!-- Health banner -->
+    <section id="health-banner" class="card health-healthy px-5 py-4 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div id="health-icon" class="text-3xl leading-none mt-0.5">✓</div>
+          <div>
+            <p class="label">Overall health</p>
+            <p class="text-xl font-semibold" id="health-summary">Checking…</p>
+            <p class="text-sm muted mt-0.5" id="health-detail">Gathering metrics</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2" id="quick-links"></div>
+      </div>
+      <ul id="issues-list" class="mt-3 space-y-1 text-sm hidden"></ul>
+    </section>
+
+    <!-- Key metrics -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <div class="card p-4">
+        <p class="label">CPU</p>
+        <p class="text-2xl font-bold num mt-1" id="cpu-pct">—</p>
+        <div class="bar mt-2"><i id="cpu-bar" style="width:0%"></i></div>
+        <p class="text-xs muted mt-2">
+          <span id="cpu-temp">—°C</span>
+          · <span id="cpu-freq">— MHz</span>
+          · <span id="cpu-cores">—</span> cores
+        </p>
+      </div>
+      <div class="card p-4">
+        <p class="label">Memory</p>
+        <p class="text-2xl font-bold num mt-1" id="mem-pct">—</p>
+        <div class="bar mt-2"><i id="mem-bar" style="width:0%"></i></div>
+        <p class="text-xs muted mt-2">
+          <span id="mem-detail">—</span>
+          · swap <span id="swap-detail">—</span>
+        </p>
+      </div>
+      <div class="card p-4">
+        <p class="label">Load avg</p>
+        <p class="text-2xl font-bold num mt-1" id="load-1">—</p>
+        <p class="text-xs muted mt-2">1m · 5m · 15m</p>
+        <p class="text-sm font-mono num mt-1 text-slate-300" id="load-all">—</p>
+      </div>
+      <div class="card p-4">
+        <p class="label">Thermal / power</p>
+        <p class="text-2xl font-bold num mt-1" id="throttle-status">—</p>
+        <p class="text-xs muted mt-2" id="throttle-detail">vcgencmd get_throttled</p>
+        <p class="text-xs font-mono muted mt-1" id="throttle-raw">—</p>
+      </div>
+    </section>
+
+    <!-- Storage + Services -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">Storage</h2>
+          <span class="text-xs muted">warn ≥80% · crit ≥90%</span>
+        </div>
+        <div id="disks" class="space-y-4"></div>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">Services</h2>
+          <span class="text-xs muted" id="svc-summary">—</span>
+        </div>
+        <div id="services" class="divide-y divide-white/5"></div>
+      </div>
+    </section>
+
+    <!-- Pi-hole + Network -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">Pi-hole DNS</h2>
+          <span id="pihole-badge" class="text-xs px-2 py-0.5 rounded-full bg-slate-700 muted">—</span>
+        </div>
+        <div id="pihole-body">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <p class="label">Blocked today</p>
+              <p class="text-xl font-bold num text-mint-400" id="ph-blocked">—</p>
+              <p class="text-xs muted" id="ph-pct">—% of queries</p>
+            </div>
+            <div>
+              <p class="label">Queries today</p>
+              <p class="text-xl font-bold num" id="ph-queries">—</p>
+              <p class="text-xs muted" id="ph-clients">— clients</p>
+            </div>
+            <div>
+              <p class="label">Blocklist</p>
+              <p class="text-xl font-bold num" id="ph-domains">—</p>
+              <p class="text-xs muted">domains</p>
+            </div>
+            <div>
+              <p class="label">Cached</p>
+              <p class="text-lg font-semibold num" id="ph-cached">—</p>
+            </div>
+            <div>
+              <p class="label">Forwarded</p>
+              <p class="text-lg font-semibold num" id="ph-fwd">—</p>
+            </div>
+            <div>
+              <p class="label">Unique domains</p>
+              <p class="text-lg font-semibold num" id="ph-unique">—</p>
+            </div>
+          </div>
+          <p class="text-xs muted mt-4">
+            Path: LAN → Pi-hole :53 → dnscrypt-proxy :5053 → Cloudflare Security DoH
+          </p>
+          <p class="text-xs muted mt-1" id="ph-meta">—</p>
+        </div>
+        <p id="pihole-missing" class="text-sm text-rosex-400 hidden">Pi-hole API unreachable</p>
+      </div>
+
+      <div class="card p-5">
+        <h2 class="text-lg font-semibold mb-4">Network</h2>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div>
+            <p class="label">Download rate</p>
+            <p class="text-xl font-bold num text-skyx-400" id="net-recv">—</p>
+          </div>
+          <div>
+            <p class="label">Upload rate</p>
+            <p class="text-xl font-bold num" id="net-send">—</p>
+          </div>
+          <div>
+            <p class="label">Received (since boot)</p>
+            <p class="text-sm font-mono num" id="net-recv-total">—</p>
+          </div>
+          <div>
+            <p class="label">Sent (since boot)</p>
+            <p class="text-sm font-mono num" id="net-send-total">—</p>
+          </div>
+        </div>
+        <div id="ifaces" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- Maintenance + Processes -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-semibold">Daily maintenance</h2>
+          <span id="maint-badge" class="text-xs px-2 py-0.5 rounded-full bg-slate-700 muted">—</span>
+        </div>
+        <p class="text-sm muted mb-2">
+          Cron 03:00 · <code class="font-mono text-slate-400">daily_cleanup.sh</code>
+        </p>
+        <p class="text-sm mb-3">
+          Last run: <span id="maint-when" class="font-mono text-slate-200">—</span>
+          <span id="maint-age" class="muted"></span>
+        </p>
+        <pre id="maint-log" class="text-xs font-mono bg-ink-950/60 border border-white/5 rounded-lg p-3 overflow-x-auto max-h-48 text-slate-400 whitespace-pre-wrap"></pre>
+      </div>
+
+      <div class="card p-5 overflow-hidden">
+        <h2 class="text-lg font-semibold mb-3">Top processes</h2>
+        <div class="overflow-x-auto -mx-1">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-left muted text-xs uppercase tracking-wide">
+                <th class="py-2 px-2 font-medium">PID</th>
+                <th class="py-2 px-2 font-medium">Name</th>
+                <th class="py-2 px-2 font-medium text-right">CPU</th>
+                <th class="py-2 px-2 font-medium text-right">Mem</th>
+                <th class="py-2 px-2 font-medium">User</th>
+              </tr>
+            </thead>
+            <tbody id="procs" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- System footer info -->
+    <section class="card p-5 mb-8">
+      <h2 class="text-lg font-semibold mb-3">System</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div>
+          <p class="label">Hostname</p>
+          <p id="sys-host" class="font-mono">—</p>
+        </div>
+        <div>
+          <p class="label">Kernel</p>
+          <p id="sys-kernel" class="font-mono text-xs sm:text-sm">—</p>
+        </div>
+        <div>
+          <p class="label">Arch</p>
+          <p id="sys-arch" class="font-mono">—</p>
+        </div>
+        <div>
+          <p class="label">OS</p>
+          <p id="sys-os" class="text-xs sm:text-sm">—</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs muted pb-4">
+      pi-monitor · <a class="linkish" href="/thermal">thermal history</a>
+      · <a class="linkish" href="/api/stats">/api/stats</a>
+      · <a class="linkish" href="/api/health">/api/health</a>
+      · <a class="linkish" href="/api/thermal-history?days=7">/api/thermal-history</a>
+      · homelab-pi-kit
+    </footer>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const fmt = {
+      n: (v, d = 0) => (v == null || Number.isNaN(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d })),
+      pct: (v) => (v == null ? '—' : `${Number(v).toFixed(1)}%`),
+      uptime: (secs) => {
+        if (secs == null) return '—';
+        const d = Math.floor(secs / 86400);
+        const h = Math.floor((secs % 86400) / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        if (d > 0) return `${d}d ${h}h ${m}m`;
+        if (h > 0) return `${h}h ${m}m`;
+        return `${m}m`;
+      },
+      rate: (bps) => {
+        if (bps == null) return '—';
+        if (bps < 1024) return `${bps.toFixed(0)} B/s`;
+        if (bps < 1024 ** 2) return `${(bps / 1024).toFixed(1)} KB/s`;
+        return `${(bps / 1024 ** 2).toFixed(2)} MB/s`;
+      },
+      mb: (mb) => {
+        if (mb == null) return '—';
+        if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+        return `${Math.round(mb)} MB`;
+      },
+    };
+
+    function levelColor(level, pct) {
+      if (level === 'critical' || pct >= 90) return '#f43f5e';
+      if (level === 'warning' || pct >= 80) return '#f59e0b';
+      if (pct >= 60) return '#38bdf8';
+      return '#10b981';
+    }
+
+    function setBar(el, pct, level) {
+      if (!el) return;
+      el.style.width = `${Math.min(100, Math.max(0, pct || 0))}%`;
+      el.style.backgroundColor = levelColor(level, pct);
+    }
+
+    function healthUi(status) {
+      const banner = $('health-banner');
+      banner.classList.remove('health-healthy', 'health-warning', 'health-critical');
+      banner.classList.add(`health-${status || 'healthy'}`);
+      const icons = { healthy: '✓', warning: '!', critical: '✕' };
+      $('health-icon').textContent = icons[status] || '?';
+      $('health-icon').className =
+        'text-3xl leading-none mt-0.5 ' +
+        (status === 'healthy' ? 'text-mint-400' : status === 'warning' ? 'text-amberx-400' : 'text-rosex-400');
+    }
+
+    function update(data) {
+      $('fetch-error').style.display = 'none';
+      $('live-dot').className = 'dot dot-ok pulse-live';
+
+      $('last-updated').textContent = data.timestamp || new Date().toLocaleString();
+      $('uptime').textContent = fmt.uptime(data.uptime_seconds);
+
+      // system
+      const sys = data.system || {};
+      $('hostname').textContent = sys.hostname || '—';
+      $('sys-host').textContent = sys.hostname || '—';
+      $('sys-kernel').textContent = sys.kernel || '—';
+      $('sys-arch').textContent = sys.architecture || '—';
+      $('sys-os').textContent = sys.os || '—';
+      $('os-pretty').textContent = sys.os || '';
+
+      // health
+      const h = data.health || {};
+      healthUi(h.status);
+      $('health-summary').textContent = h.summary || h.status || '—';
+      const issueN = h.issue_count || 0;
+      $('health-detail').textContent =
+        issueN === 0 ? 'No issues detected' : `${issueN} issue${issueN === 1 ? '' : 's'} to review`;
+
+      const list = $('issues-list');
+      if (h.issues && h.issues.length) {
+        list.classList.remove('hidden');
+        list.innerHTML = h.issues
+          .map((i) => {
+            const c = i.level === 'critical' ? 'text-rosex-400' : 'text-amberx-400';
+            return `<li class="${c}">• ${i.message}</li>`;
+          })
+          .join('');
+      } else {
+        list.classList.add('hidden');
+        list.innerHTML = '';
+      }
+
+      // quick links
+      $('quick-links').innerHTML = (data.links || [])
+        .map(
+          (l) =>
+            `<a href="${l.url}" target="_blank" rel="noopener"
+               class="text-xs px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition">${l.label} ↗</a>`
+        )
+        .join('');
+
+      // cpu / mem / load
+      const cpu = data.cpu || {};
+      $('cpu-pct').textContent = fmt.pct(cpu.percent);
+      setBar($('cpu-bar'), cpu.percent, cpu.percent >= 90 ? 'critical' : cpu.percent >= 75 ? 'warning' : 'ok');
+      const temp = cpu.temperature;
+      let tempClass = 'text-slate-300';
+      if (temp != null && temp >= 80) tempClass = 'text-rosex-400';
+      else if (temp != null && temp >= 70) tempClass = 'text-amberx-400';
+      else if (temp != null) tempClass = 'text-mint-400';
+      $('cpu-temp').innerHTML = `<span class="${tempClass}">${temp != null ? temp.toFixed(1) + '°C' : '—'}</span>`;
+      $('cpu-freq').textContent = cpu.frequency_mhz ? `${Math.round(cpu.frequency_mhz)} MHz` : '—';
+      $('cpu-cores').textContent = cpu.cores ?? '—';
+
+      const mem = data.memory || {};
+      $('mem-pct').textContent = fmt.pct(mem.percent);
+      setBar($('mem-bar'), mem.percent, mem.percent >= 90 ? 'critical' : mem.percent >= 80 ? 'warning' : 'ok');
+      $('mem-detail').textContent = `${fmt.n(mem.used_mb)} / ${fmt.n(mem.total_mb)} MB`;
+      $('swap-detail').textContent = `${fmt.n(mem.swap_used_mb)} / ${fmt.n(mem.swap_total_mb)} MB`;
+
+      const load = data.load_avg || [0, 0, 0];
+      $('load-1').textContent = load[0] != null ? load[0].toFixed(2) : '—';
+      $('load-all').textContent = load.map((x) => (x != null ? x.toFixed(2) : '—')).join(' · ');
+
+      // throttle
+      const thr = data.throttled || {};
+      if (thr.ok) {
+        $('throttle-status').innerHTML = '<span class="text-mint-400">Clean</span>';
+        $('throttle-detail').textContent = 'No undervoltage or throttling since boot';
+      } else if (thr.throttled_now || thr.undervoltage_now) {
+        $('throttle-status').innerHTML = '<span class="text-rosex-400">Active</span>';
+        const bits = [];
+        if (thr.undervoltage_now) bits.push('undervoltage');
+        if (thr.throttled_now) bits.push('throttled');
+        if (thr.freq_capped_now) bits.push('freq capped');
+        $('throttle-detail').textContent = bits.join(', ') || 'issue now';
+      } else {
+        $('throttle-status').innerHTML = '<span class="text-amberx-400">History</span>';
+        const bits = [];
+        if (thr.undervoltage_ever) bits.push('undervoltage');
+        if (thr.throttled_ever) bits.push('throttled');
+        if (thr.freq_capped_ever) bits.push('freq capped');
+        $('throttle-detail').textContent = 'Seen since boot: ' + (bits.join(', ') || thr.raw);
+      }
+      $('throttle-raw').textContent = thr.raw || '—';
+
+      // disks
+      $('disks').innerHTML = (data.disks || [])
+        .map((d) => {
+          if (!d.mounted) {
+            return `<div class="rounded-lg border border-rosex-500/30 bg-rosex-500/5 p-3">
+              <div class="flex justify-between"><span class="font-medium">${d.label}</span>
+              <span class="text-rosex-400 text-sm">not mounted</span></div>
+              <p class="text-xs muted mt-1">${d.role || d.path}</p></div>`;
+          }
+          const color = levelColor(d.level, d.percent);
+          return `<div>
+            <div class="flex justify-between items-baseline gap-2 mb-1">
+              <div>
+                <span class="font-medium">${d.label}</span>
+                <span class="text-xs muted ml-2 font-mono">${d.path}</span>
+              </div>
+              <span class="num text-sm font-semibold" style="color:${color}">${d.percent.toFixed(1)}%</span>
+            </div>
+            <div class="bar"><i style="width:${d.percent}%;background:${color}"></i></div>
+            <div class="flex justify-between text-xs muted mt-1.5">
+              <span>${d.role || ''}</span>
+              <span class="num">${d.used_gb} / ${d.total_gb} GB · ${d.free_gb} free</span>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      // services
+      const svcs = data.services || [];
+      const up = svcs.filter((s) => s.active).length;
+      $('svc-summary').textContent = `${up}/${svcs.length} up`;
+      $('services').innerHTML = svcs
+        .map((s) => {
+          const dot = s.active ? 'dot-ok' : s.critical ? 'dot-crit' : 'dot-warn';
+          const state = s.active ? 'active' : 'down';
+          const stateCls = s.active ? 'text-mint-400' : s.critical ? 'text-rosex-400' : 'text-amberx-400';
+          const link = s.url
+            ? `<a class="linkish text-xs" href="${s.url}" target="_blank" rel="noopener">open</a>`
+            : `<span class="text-xs muted font-mono">${s.unit}</span>`;
+          return `<div class="svc-row flex items-center justify-between py-2.5 px-1 rounded">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="dot ${dot}"></span>
+              <span class="truncate">${s.label}</span>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              ${link}
+              <span class="text-xs font-mono ${stateCls}">${state}</span>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      // pihole (v6 API fields; same names as before for counters)
+      const ph = data.pihole;
+      if (ph) {
+        $('pihole-body').classList.remove('hidden');
+        $('pihole-missing').classList.add('hidden');
+        const en = ph.enabled;
+        $('pihole-badge').textContent = en ? 'blocking on' : 'blocking off';
+        $('pihole-badge').className =
+          'text-xs px-2 py-0.5 rounded-full ' +
+          (en ? 'bg-emerald-500/15 text-mint-400' : 'bg-amber-500/15 text-amberx-400');
+        $('ph-blocked').textContent = fmt.n(ph.ads_blocked_today);
+        $('ph-pct').textContent = `${fmt.n(ph.ads_percentage_today, 1)}% of queries`;
+        $('ph-queries').textContent = fmt.n(ph.queries_today);
+        $('ph-clients').textContent = `${fmt.n(ph.unique_clients)} clients`;
+        $('ph-domains').textContent = fmt.n(ph.domains_blocked);
+        $('ph-cached').textContent = fmt.n(ph.queries_cached);
+        $('ph-fwd').textContent = fmt.n(ph.queries_forwarded);
+        $('ph-unique').textContent = fmt.n(ph.unique_domains);
+        const v = ph.versions || {};
+        const verBits = [v.core && `Core ${v.core}`, v.web && `Web ${v.web}`, v.ftl && `FTL ${v.ftl}`]
+          .filter(Boolean)
+          .join(' · ');
+        const grav = (ph.gravity && ph.gravity.last_update) ? `Gravity ${ph.gravity.last_update}` : null;
+        $('ph-meta').textContent = [verBits || null, grav].filter(Boolean).join(' · ') || 'Pi-hole v6';
+      } else {
+        $('pihole-body').classList.add('hidden');
+        $('pihole-missing').classList.remove('hidden');
+        $('pihole-badge').textContent = 'unreachable';
+        $('pihole-badge').className = 'text-xs px-2 py-0.5 rounded-full bg-rose-500/15 text-rosex-400';
+      }
+
+      // network
+      const net = data.network || {};
+      $('net-recv').textContent = fmt.rate(net.recv_rate_bps);
+      $('net-send').textContent = fmt.rate(net.send_rate_bps);
+      $('net-recv-total').textContent = fmt.mb(net.bytes_recv_mb);
+      $('net-send-total').textContent = fmt.mb(net.bytes_sent_mb);
+
+      if (net.primary && net.primary.ip) {
+        $('primary-ip').textContent = net.primary.ip;
+      }
+
+      $('ifaces').innerHTML = Object.entries(net.interfaces || {})
+        .filter(([name]) => name !== 'lo')
+        .map(([name, info]) => {
+          const up = info.is_up;
+          const primary = info.is_primary ? ' · primary' : '';
+          return `<div class="flex items-center justify-between text-sm py-1.5 border-t border-white/5">
+            <div class="flex items-center gap-2">
+              <span class="dot ${up ? 'dot-ok' : 'dot-crit'}"></span>
+              <span class="font-mono">${name}</span>
+              <span class="text-xs muted">${primary}</span>
+            </div>
+            <span class="font-mono text-xs text-slate-300">${info.ip || '—'}${info.mac ? ' · ' + info.mac : ''}</span>
+          </div>`;
+        })
+        .join('') || '<p class="text-sm muted">No interfaces</p>';
+
+      // maintenance
+      const m = data.maintenance || {};
+      if (m.last_run_at) {
+        $('maint-when').textContent = m.last_run_at;
+        $('maint-age').textContent = m.age_hours != null ? ` (${m.age_hours}h ago)` : '';
+      } else {
+        $('maint-when').textContent = m.log_exists ? 'unknown' : 'no log';
+        $('maint-age').textContent = '';
+      }
+      if (m.ok === true && !m.had_warnings) {
+        $('maint-badge').textContent = 'ok';
+        $('maint-badge').className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-mint-400';
+      } else if (m.ok === true && m.had_warnings) {
+        $('maint-badge').textContent = 'warnings';
+        $('maint-badge').className = 'text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amberx-400';
+      } else if (m.ok === false) {
+        $('maint-badge').textContent = 'stale';
+        $('maint-badge').className = 'text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amberx-400';
+      } else {
+        $('maint-badge').textContent = '—';
+        $('maint-badge').className = 'text-xs px-2 py-0.5 rounded-full bg-slate-700 muted';
+      }
+      $('maint-log').textContent = (m.last_lines || []).join('\n') || 'No log lines yet.';
+
+      // processes
+      $('procs').innerHTML = (data.processes || [])
+        .map(
+          (p) => `<tr class="hover:bg-white/[0.02]">
+            <td class="py-2 px-2 font-mono text-xs muted">${p.pid}</td>
+            <td class="py-2 px-2 font-medium truncate max-w-[10rem]" title="${p.name}">${p.name}</td>
+            <td class="py-2 px-2 text-right num">${p.cpu_percent.toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right num">${p.memory_percent.toFixed(1)}%</td>
+            <td class="py-2 px-2 text-xs muted">${p.username}</td>
+          </tr>`
+        )
+        .join('') || '<tr><td colspan="5" class="py-3 muted text-sm">No process data</td></tr>';
+    }
+
+    function fail() {
+      $('fetch-error').style.display = 'block';
+      $('live-dot').className = 'dot dot-crit';
+      $('live-label').textContent = 'offline';
+    }
+
+    const POLL_MS = 10000;
+    let pollTimer = null;
+    let inFlight = false;
+
+    async function tick() {
+      // Skip when tab is hidden or a previous request is still running
+      if (document.hidden || inFlight) return;
+      inFlight = true;
+      try {
+        const r = await fetch('/api/stats', { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status);
+        const data = await r.json();
+        update(data);
+        $('live-label').textContent = 'live · every 10s';
+      } catch (e) {
+        console.error(e);
+        fail();
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function startPolling() {
+      if (pollTimer != null) return;
+      tick();
+      pollTimer = setInterval(tick, POLL_MS);
+    }
+
+    function stopPolling() {
+      if (pollTimer != null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopPolling();
+        $('live-label').textContent = 'paused · tab hidden';
+        $('live-dot').className = 'dot dot-off';
+      } else {
+        $('live-dot').className = 'dot dot-ok pulse-live';
+        startPolling();
+      }
+    });
+
+    startPolling();
+  </script>
+</body>
+</html>

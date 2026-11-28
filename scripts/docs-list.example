@@ -1,0 +1,3 @@
+# src (absolute or ~/…)     destination relative to DOCS_DEST
+# ~/docs/README.md           docs/README.md
+# ~/NOTES.md                 NOTES.md

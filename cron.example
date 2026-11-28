@@ -1,0 +1,6 @@
+# Example user crontab. Copy values from config.example.env.
+# CRON_TZ=Europe/Dublin
+#
+# 0 3 * * * . /home/pi/.config/homelab-pi-kit/env; /home/pi/homelab-pi-kit/scripts/daily_cleanup.sh
+# 15 4 * * * . /home/pi/.config/homelab-pi-kit/env; /home/pi/homelab-pi-kit/scripts/sync_docs_to_disk.sh
+# @reboot . /home/pi/.config/homelab-pi-kit/env; /home/pi/homelab-pi-kit/scripts/post_reboot_verify.sh

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>Thermal history · Pi Status</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: '#070b14', 900: '#0b1220', 800: '#111827', 700: '#1a2332', 600: '#243044' },
+            mint: { 400: '#34d399', 500: '#10b981' },
+            amberx: { 400: '#fbbf24', 500: '#f59e0b' },
+            rosex: { 400: '#fb7185', 500: '#f43f5e' },
+            skyx: { 400: '#38bdf8', 500: '#0ea5e9' },
+          },
+          fontFamily: {
+            sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(14, 165, 233, 0.12), transparent 55%),
+        radial-gradient(900px 500px at 90% 0%, rgba(244, 63, 94, 0.06), transparent 50%),
+        #070b14;
+      min-height: 100vh;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 1rem;
+      backdrop-filter: blur(8px);
+    }
+    .label { color: #94a3b8; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
+    .muted { color: #94a3b8; }
+    .num { font-variant-numeric: tabular-nums; }
+    a.linkish { color: #38bdf8; }
+    a.linkish:hover { color: #7dd3fc; text-decoration: underline; }
+    .range-btn {
+      font-size: 0.75rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      color: #94a3b8;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .range-btn:hover { background: rgba(255,255,255,0.08); color: #e2e8f0; }
+    .range-btn.active {
+      background: rgba(14, 165, 233, 0.18);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+    #chart-wrap { position: relative; height: min(420px, 55vh); }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <header class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
+      <div>
+        <p class="text-xs muted mb-1">
+          <a class="linkish" href="/">← Status</a>
+        </p>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+          Thermal history
+        </h1>
+        <p class="muted text-sm mt-1">
+          Logged every 15 minutes · kept for 30 days · SQLite
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2" id="range-buttons" role="group" aria-label="Time range">
+        <button type="button" class="range-btn" data-days="1">24h</button>
+        <button type="button" class="range-btn active" data-days="7">7d</button>
+        <button type="button" class="range-btn" data-days="14">14d</button>
+        <button type="button" class="range-btn" data-days="30">30d</button>
+      </div>
+    </header>
+
+    <div id="fetch-error" class="card px-4 py-3 mb-4 text-sm text-rosex-400 hidden"
+         style="border-color: rgba(244,63,94,0.35);">
+      Could not load thermal history.
+    </div>
+
+    <!-- Summary cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <div class="card p-4">
+        <p class="label">Latest</p>
+        <p class="text-2xl font-bold num mt-1" id="stat-latest">—</p>
+        <p class="text-xs muted mt-1" id="stat-latest-at">—</p>
+      </div>
+      <div class="card p-4">
+        <p class="label">Average</p>
+        <p class="text-2xl font-bold num mt-1 text-skyx-400" id="stat-avg">—</p>
+        <p class="text-xs muted mt-1" id="stat-range-label">selected range</p>
+      </div>
+      <div class="card p-4">
+        <p class="label">Min · Max</p>
+        <p class="text-2xl font-bold num mt-1">
+          <span class="text-mint-400" id="stat-min">—</span>
+          <span class="text-slate-500 font-normal text-lg">·</span>
+          <span class="text-rosex-400" id="stat-max">—</span>
+        </p>
+        <p class="text-xs muted mt-1">°C in range</p>
+      </div>
+      <div class="card p-4">
+        <p class="label">Samples</p>
+        <p class="text-2xl font-bold num mt-1" id="stat-count">—</p>
+        <p class="text-xs muted mt-1" id="stat-interval">every 15 min</p>
+      </div>
+    </section>
+
+    <!-- Chart -->
+    <section class="card p-4 sm:p-5 mb-6">
+      <div class="flex items-center justify-between mb-3 gap-2">
+        <h2 class="text-lg font-semibold">CPU temperature</h2>
+        <p class="text-xs muted" id="chart-subtitle">—</p>
+      </div>
+      <div id="chart-wrap">
+        <canvas id="temp-chart" aria-label="CPU temperature over time"></canvas>
+      </div>
+      <p id="empty-state" class="text-sm muted text-center py-12 hidden">
+        No samples yet. The collector writes the first reading on startup, then every 15 minutes.
+      </p>
+    </section>
+
+    <footer class="text-center text-xs muted pb-4">
+      <a class="linkish" href="/">Status dashboard</a>
+      · <a class="linkish" href="/api/thermal-history?days=7">/api/thermal-history</a>
+      · warn ≥70°C · crit ≥80°C
+    </footer>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let chart = null;
+    let currentDays = 7;
+
+    const WARN = 70;
+    const CRIT = 80;
+
+    function fmtTemp(v) {
+      return v == null || Number.isNaN(v) ? '—' : `${Number(v).toFixed(1)}°C`;
+    }
+
+    function fmtWhen(ts) {
+      if (ts == null) return '—';
+      return new Date(ts * 1000).toLocaleString(undefined, {
+        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+      });
+    }
+
+    function setActiveRange(days) {
+      currentDays = days;
+      document.querySelectorAll('.range-btn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.days) === days);
+      });
+    }
+
+    function windowLabel(ms) {
+      const hours = Math.max(1, Math.round(ms / 3600000));
+      if (hours < 48) return `${hours}h average`;
+      return `${Math.round(hours / 24)}d average`;
+    }
+
+    // Smooth over ~1/12 of the visible span so the line reads as the overall
+    // trend: a couple of hours on the 24h view, about a day on the longer views.
+    function trendWindowMs(points) {
+      if (points.length < 2) return 2 * 3600000;
+      const span = points[points.length - 1].x - points[0].x;
+      const raw = span / 12;
+      return Math.min(Math.max(raw, 2 * 3600000), 36 * 3600000);
+    }
+
+    function rollingAverage(points, windowMs) {
+      const out = [];
+      let start = 0;
+      let sum = 0;
+      for (let i = 0; i < points.length; i++) {
+        sum += points[i].y;
+        while (points[i].x - points[start].x > windowMs && start < i) {
+          sum -= points[start].y;
+          start += 1;
+        }
+        const n = i - start + 1;
+        out.push({ x: points[i].x, y: Math.round((sum / n) * 10) / 10 });
+      }
+      return out;
+    }
+
+    function buildChart(samples, thresholds) {
+      const warn = thresholds?.temp_warn ?? WARN;
+      const crit = thresholds?.temp_crit ?? CRIT;
+      const points = samples
+        .filter((s) => s.temperature != null)
+        .map((s) => ({ x: s.ts * 1000, y: s.temperature }));
+      const windowMs = trendWindowMs(points);
+      const trend = rollingAverage(points, windowMs);
+      const trendLabel = windowLabel(windowMs);
+
+      const empty = $('empty-state');
+      const wrap = $('chart-wrap');
+      if (!points.length) {
+        empty.classList.remove('hidden');
+        wrap.style.display = 'none';
+        if (chart) { chart.destroy(); chart = null; }
+        return;
+      }
+      empty.classList.add('hidden');
+      wrap.style.display = 'block';
+
+      const ctx = $('temp-chart').getContext('2d');
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          datasets: [
+            {
+              label: 'CPU °C',
+              data: points,
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.12)',
+              borderWidth: 2,
+              pointRadius: points.length > 200 ? 0 : 2,
+              pointHoverRadius: 4,
+              fill: true,
+              tension: 0.25,
+              spanGaps: false,
+            },
+            {
+              label: `Warn (${warn}°C)`,
+              data: points.length
+                ? [{ x: points[0].x, y: warn }, { x: points[points.length - 1].x, y: warn }]
+                : [],
+              borderColor: 'rgba(245, 158, 11, 0.55)',
+              borderWidth: 1,
+              borderDash: [6, 4],
+              pointRadius: 0,
+              fill: false,
+              tension: 0,
+            },
+            {
+              label: `Crit (${crit}°C)`,
+              data: points.length
+                ? [{ x: points[0].x, y: crit }, { x: points[points.length - 1].x, y: crit }]
+                : [],
+              borderColor: 'rgba(251, 113, 133, 0.4)',
+              borderWidth: 1,
+              borderDash: [4, 4],
+              pointRadius: 0,
+              fill: false,
+              tension: 0,
+            },
+            {
+              label: trendLabel,
+              data: trend,
+              borderColor: '#ff2a2a',
+              borderWidth: 3.5,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              fill: false,
+              tension: 0.35,
+              spanGaps: false,
+              order: -1,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#94a3b8',
+                boxWidth: 12,
+                font: { size: 11 },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const x = items[0]?.parsed?.x;
+                  return x ? new Date(x).toLocaleString() : '';
+                },
+                label: (item) => {
+                  const name = item.dataset.label || '';
+                  if (name.startsWith('Warn') || name.startsWith('Crit')) return ` ${name}`;
+                  return ` ${name}: ${item.parsed.y.toFixed(1)} °C`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              type: 'time',
+              time: {
+                tooltipFormat: 'MMM d HH:mm',
+                displayFormats: {
+                  hour: 'HH:mm',
+                  day: 'MMM d',
+                },
+              },
+              ticks: { color: '#64748b', maxRotation: 0, autoSkipPadding: 16 },
+              grid: { color: 'rgba(255,255,255,0.04)' },
+            },
+            y: {
+              title: { display: true, text: '°C', color: '#64748b' },
+              ticks: { color: '#64748b' },
+              grid: { color: 'rgba(255,255,255,0.06)' },
+              suggestedMin: 30,
+              suggestedMax: Math.max(crit + 5, 85),
+            },
+          },
+        },
+      });
+    }
+
+    async function load(days) {
+      setActiveRange(days);
+      try {
+        const r = await fetch(`/api/thermal-history?days=${days}`, { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status);
+        const data = await r.json();
+        $('fetch-error').classList.add('hidden');
+
+        const s = data.summary || {};
+        $('stat-latest').textContent = fmtTemp(s.latest);
+        $('stat-latest-at').textContent = s.newest_ts
+          ? `at ${fmtWhen(s.newest_ts)}`
+          : 'no data yet';
+        $('stat-avg').textContent = fmtTemp(s.avg);
+        $('stat-min').textContent = s.min != null ? s.min.toFixed(1) : '—';
+        $('stat-max').textContent = s.max != null ? s.max.toFixed(1) : '—';
+        $('stat-count').textContent = s.count != null ? s.count.toLocaleString() : '—';
+        $('stat-interval').textContent = `every ${data.interval_minutes || 15} min`;
+        $('stat-range-label').textContent =
+          days === 1 ? 'last 24 hours' : `last ${days} days`;
+        $('chart-subtitle').textContent =
+          s.count
+            ? `${s.count} samples · ${fmtWhen(s.oldest_ts)} → ${fmtWhen(s.newest_ts)}`
+            : 'waiting for first sample';
+
+        buildChart(data.samples || [], data.thresholds);
+      } catch (e) {
+        console.error(e);
+        $('fetch-error').classList.remove('hidden');
+      }
+    }
+
+    document.querySelectorAll('.range-btn').forEach((btn) => {
+      btn.addEventListener('click', () => load(Number(btn.dataset.days)));
+    });
+
+    load(7);
+    // Refresh occasionally so new samples appear without a full reload
+    setInterval(() => load(currentDays), 5 * 60 * 1000);
+  </script>
+</body>
+</html>

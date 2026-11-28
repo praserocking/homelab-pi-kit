@@ -1,0 +1,25 @@
+[Unit]
+Description=OLED Pi stats slideshow (SSD1306 I2C)
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+SupplementaryGroups=i2c gpio
+WorkingDirectory=/home/pi/homelab-pi-kit/status/oled-stats
+ExecStart=/usr/bin/python3 /home/pi/homelab-pi-kit/status/oled-stats/oled_stats.py
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/pi/homelab-pi-kit/status/oled-stats/.env
+
+Nice=10
+CPUQuota=10%
+MemoryMax=64M
+
+ExecStopPost=/usr/bin/python3 -c "from luma.core.interface.serial import i2c; from luma.oled.device import ssd1306; d=ssd1306(i2c(port=1, address=0x3c)); d.clear(); d.hide()"
+
+[Install]
+WantedBy=multi-user.target

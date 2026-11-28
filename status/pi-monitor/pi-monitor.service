@@ -1,0 +1,14 @@
+[Unit]
+Description=Raspberry Pi status dashboard (pi-monitor)
+After=network.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/homelab-pi-kit/status/pi-monitor
+ExecStart=/home/pi/homelab-pi-kit/status/pi-monitor/venv/bin/python app.py
+Restart=always
+EnvironmentFile=-/home/pi/.config/homelab-pi-kit/env
+Environment=PATH=/home/pi/homelab-pi-kit/status/pi-monitor/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+[Install]
+WantedBy=multi-user.target
