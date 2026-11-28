@@ -15,9 +15,11 @@ How the box is wired (DNS, disks, Samba, Plex, status, cron): **[docs/setup.md](
 - `status/oled-stats` — SSD1306 desk slideshow that can read that health API
 - `notify/` — Telegram send CLI + optional boot “Pi is up” (no chat agent)
 - `scripts/plex_subs.py` — English `.en.srt` sidecars via OpenSubtitles hash search
-- `notes/` — USB UAS quirks, Samba wait-for-mounts
+- `notes/` — USB UAS quirks, Samba wait-for-mounts, Pi-hole + dnscrypt
 - `docs/setup.md` — base layout of the hub and which util does what
+- `examples/` — fstab (`nofail` USB disks), Plex device-name drop-in
 - `cron.example` and `config.example.env`
+- MIT `LICENSE`
 
 See `status/README.md` for the dashboards.
 

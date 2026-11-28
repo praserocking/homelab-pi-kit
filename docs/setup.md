@@ -23,7 +23,7 @@ Mount USB volumes by UUID, `nofail`, so a missing disk does not stall boot.
 | `/mnt/media` | Plex library + Samba media share (`noatime` is fine on SSD) |
 | `/mnt/bulk` | Downloads, extra Samba share, a copy of lab notes |
 
-Some USB–SATA bridges drop under UAS. If the media disk vanishes under load, see `notes/usb-storage-quirks.md`.
+Some USB–SATA bridges drop under UAS. If the media disk vanishes under load, see `notes/usb-storage-quirks.md`. Example fstab lines: `examples/fstab.example`.
 
 Give the media tree an ACL so Plex can write sidecars (`u:plex:rwx` and a default ACL). “File missing” in Plex is almost always an unmounted disk, not ACL.
 
@@ -41,7 +41,7 @@ Give the media tree an ACL so Plex can write sidecars (`u:plex:rwx` and a defaul
 | OLED slideshow | — | `status/oled-stats` |
 | WayVNC (optional) | 5900 | Desktop, if you installed one |
 
-DNS path:
+DNS path (detail: `notes/pihole-dnscrypt.md`):
 
     clients → Pi-hole :53 → dnscrypt-proxy :5053 → a DoH resolver
 
@@ -58,7 +58,7 @@ A healthy 1G wired copy to the media share is roughly 80–110 MB/s. `iperf3` fr
 ## Plex and Transmission
 
 - Install Plex from `https://repo.plex.tv/deb/` (the old `downloads.plex.tv/repo/deb` path 404s).
-- If outbound Plex fetches fail, set `PLEX_MEDIA_SERVER_INFO_DEVICE` in a systemd drop-in to a boring stable name. The stock device-tree string has broken fetches on some Pi 5s.
+- If outbound Plex fetches fail, set `PLEX_MEDIA_SERVER_INFO_DEVICE` in a systemd drop-in to a boring stable name. The stock device-tree string has broken fetches on some Pi 5s. Copy `examples/plexmediaserver.service.d/device-name.conf`.
 - In-app OpenSubtitles can RST the TLS handshake (`RemoteAssetFetcher` **-35**). Use `scripts/plex_subs.py` instead: hash search, write `Movie.en.srt`, refresh the item.
 - 4K Direct Play is fine on 1G. Transcode is CPU-bound on a Pi 5 — avoid it when you can.
 - Transmission RPC: whitelist the LAN, not `127.0.0.1`, if the daemon is set that way. OLED and scripts should use `PI_LAN_URL`.
@@ -86,6 +86,9 @@ Two views of the same box — see `status/README.md`.
 | `status/oled-stats` | Desk panel |
 | `notes/usb-storage-quirks.md` | UAS drop workaround |
 | `notes/samba-wait-mounts.md` | smbd vs USB mounts |
+| `notes/pihole-dnscrypt.md` | Pi-hole in front of local DoH |
+| `examples/fstab.example` | USB disks by UUID, `nofail` |
+| `examples/plexmediaserver.service.d/device-name.conf` | Plex X-Plex-Device workaround |
 
 Wire them with `cron.example` and `config.example.env`. Set `CRON_TZ` to the zone you actually live in. Cleanup in the small hours, docs sync after that, optional weekly subs scan.
 

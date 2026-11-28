@@ -1,0 +1,10 @@
+# USB data disks — copy the UUID lines into /etc/fstab after `blkid`.
+# nofail: a missing disk must not stall boot.
+# Replace the dummy UUIDs. Do not copy live UUIDs from someone else's lab.
+
+# UUID=00000000-0000-0000-0000-000000000001  /mnt/media  ext4  defaults,noatime,nofail  0  2
+# UUID=00000000-0000-0000-0000-000000000002  /mnt/bulk   ext4  defaults,auto,nofail     0  0
+
+# Find yours:
+#   lsblk -o NAME,UUID,SIZE,MOUNTPOINT,MODEL
+#   sudo blkid
