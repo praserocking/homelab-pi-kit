@@ -44,6 +44,10 @@ Nightly cleanup in the small hours, docs sync after that, dashboards always-on, 
 
 No live credentials, no personal inventory, no private lab history. Telegram here is **send-only**. Do not commit `telegram.env`, `.env`, disk UUIDs, real visa application numbers, downloaded `.ods` files, or a dump of a real crontab.
 
+## A note from 35,000 ft
+
+**28 Nov 2026** — first public commits for this kit went up on Qatar Airways **QR17** (Doha → Dublin) over Starlink Wi-Fi, SSH back to a Pi on the ground. In-flight internet that actually works is a quiet revolution. If you can push from a seatback table, you can run a homelab from anywhere.
+
 ## License
 
 [MIT](LICENSE)
