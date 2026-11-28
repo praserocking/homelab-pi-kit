@@ -1,32 +1,48 @@
 # homelab-pi-kit
 
-Reusable scripts and notes for running a Raspberry Pi as a small homelab.
+Scripts and notes for a Raspberry Pi used as a **LAN hub**: DNS, file shares, media, a status page, and boring nightly maintenance.
 
-Copy what you need. Paths and hostnames are placeholders (`pi`, `/mnt/media`, `/mnt/bulk`, `http://pi.local`). Put real values in a local env file that is not committed.
+This is a kit, not an appliance. Copy the pieces you want. Paths and hostnames in the tree are placeholders (`pi`, `/mnt/media`, `/mnt/bulk`, `http://pi.local`). Put real values in a local env file that never gets committed.
 
-How the box is wired (DNS, disks, Samba, Plex, status, cron): **[docs/setup.md](docs/setup.md)**.
+The Pi is **not** the router. DHCP and the default gateway stay on the home router.
 
-## What’s in here
+## Start here
 
-- `scripts/daily_cleanup.sh` — nightly housekeeping: journal vacuum, apt, log/temp prune, optional Plex cache trim, disk/service snapshot, eth0 bounce if a 1G link stuck at 100 Mb/s (never force speed)
-- `scripts/sync_docs_to_disk.sh` — copy a list of notes onto a bulk disk
-- `scripts/post_reboot_verify.sh` — after boot, print service + health snapshot
-- `status/pi-monitor` — web dashboard + `/api/health` + thermal history
-- `status/oled-stats` — SSD1306 desk slideshow that can read that health API
-- `notify/` — Telegram send CLI + optional boot “Pi is up” (no chat agent)
-- `scripts/plex_subs.py` — English `.en.srt` sidecars via OpenSubtitles hash search
-- `notes/` — USB UAS quirks, Samba wait-for-mounts, Pi-hole + dnscrypt
-- `docs/setup.md` — base layout of the hub and which util does what
-- `examples/` — fstab (`nofail` USB disks), Plex device-name drop-in
-- `cron.example` and `config.example.env`
-- MIT `LICENSE`
+1. Read **[docs/setup.md](docs/setup.md)** — disks, services, and how the parts fit.
+2. Copy `config.example.env` to something like `~/.config/homelab-pi-kit/env` and edit it.
+3. Pick scripts from `scripts/`, dashboards from `status/`, notify from `notify/`.
+4. Wire times in `cron.example`. Set `CRON_TZ` to the zone you actually live in.
 
-See `status/README.md` for the dashboards.
+## Layout
 
-## What this repo is not
+| Path | Role |
+|------|------|
+| [docs/setup.md](docs/setup.md) | Base setup: hub pattern, ports, utils |
+| [scripts/daily_cleanup.sh](scripts/daily_cleanup.sh) | Nightly housekeeping (journal, apt, logs, optional Plex cache, eth0 1G bounce — never force speed) |
+| [scripts/sync_docs_to_disk.sh](scripts/sync_docs_to_disk.sh) | Copy notes onto the bulk disk |
+| [scripts/post_reboot_verify.sh](scripts/post_reboot_verify.sh) | After boot: services + health API |
+| [scripts/plex_subs.py](scripts/plex_subs.py) | English `.en.srt` sidecars (OpenSubtitles hash search) |
+| [status/](status/README.md) | Web dashboard (`pi-monitor`) and SSD1306 OLED slideshow |
+| [notify/](notify/README.md) | Telegram send CLI + optional boot “Pi is up” (no chat agent) |
+| [notes/usb-storage-quirks.md](notes/usb-storage-quirks.md) | USB disks that drop under UAS |
+| [notes/samba-wait-mounts.md](notes/samba-wait-mounts.md) | `smbd` waits for USB mounts |
+| [notes/pihole-dnscrypt.md](notes/pihole-dnscrypt.md) | Pi-hole in front of local DoH |
+| [examples/fstab.example](examples/fstab.example) | USB disks by UUID, `nofail` |
+| [examples/plexmediaserver.service.d/device-name.conf](examples/plexmediaserver.service.d/device-name.conf) | Plex X-Plex-Device workaround on Pi 5 |
+| `cron.example` / `config.example.env` | Crontab sketch and env template |
 
-No live credentials, no personal inventory, no private lab history.
+## Hub in one line
+
+Clients use Pi-hole for DNS. Pi-hole talks to dnscrypt-proxy on localhost. Media lives on a USB SSD (`/mnt/media`); downloads and a docs copy live on a bulk disk (`/mnt/bulk`). Samba waits for both mounts. Plex, Transmission, pi-monitor, and an optional OLED sit on top.
 
 ## Cron sketch
 
-Nightly cleanup in the small hours, docs sync after that, dashboard always-on. Times are yours — set `CRON_TZ` to the zone you actually live in.
+Nightly cleanup in the small hours, docs sync after that, dashboards always-on, optional weekly subtitle scan. Exact hours are yours.
+
+## What this repo is not
+
+No live credentials, no personal inventory, no private lab history. Telegram here is **send-only**. Do not commit `telegram.env`, `.env`, disk UUIDs, or a dump of a real crontab.
+
+## License
+
+[MIT](LICENSE)
