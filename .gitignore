@@ -1,0 +1,50 @@
+# Local agent steering — never publish
+spec.md
+SPEC.md
+.agent/
+.grok/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+config.env
+*.pem
+*.key
+*.p12
+*.secret
+id_rsa
+id_ed25519
+id_ed25519_*
+authorized_keys
+known_hosts
+
+# Tokens, dumps, backups
+*token*
+*secret*
+*.bak
+*.backup
+*backup*/
+
+# Logs and runtime
+*.log
+*.pid
+*.lock
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Personal lab leftovers that must not ship
+*.csv
+state.json
+data/
+reports/
+*.ods
